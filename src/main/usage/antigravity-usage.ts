@@ -1,11 +1,15 @@
 import type { AgentUsage, UsageWindow } from '../../shared/model'
-import { type Runner } from './providers'
+import { join } from 'node:path'
+import { minimalUsageEnv, type Runner } from './providers'
 const object=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==='object'?v as Record<string,unknown>:{}
-/** Independent parser for agy's /usage JSON. No authentication payload is retained. */
-export async function queryAntigravityUsage(_home:string,_options:{run:Runner;timeoutMs:number}):Promise<AgentUsage>{
- // A consulta agy -p /usage não tem garantia de leitura sem consumir cota.
- // Evita consultas automáticas e manuais até existir um transporte sem inferência garantido.
- return {agent:'antigravity',source:'CLI Antigravity: /usage',providerId:'antigravity',error:'Leitura automática indisponível para esta CLI.'}
+/**
+ * `agy usage` é um comando da própria CLI: responde com num_turns 0 e nenhum token, então não gasta cota
+ * (ao contrário de `agy -p /usage`). Verificado no agy 1.5.25.
+ */
+export async function queryAntigravityUsage(home:string,options:{run:Runner;timeoutMs:number}):Promise<AgentUsage>{
+ try{
+  return parseAntigravityUsage(await options.run('agy',['usage','--json'],{...minimalUsageEnv(),HOME:home,XDG_CONFIG_HOME:join(home,'.config')},[],v=>typeof object(v).status==='string',options.timeoutMs))
+ }catch{return parseAntigravityUsage(null)}
 }
 /** Parse captured/test payloads only; this function never launches a CLI. */
 export function parseAntigravityUsage(payload:unknown):AgentUsage{
@@ -22,13 +26,14 @@ export function parseAntigravityUsage(payload:unknown):AgentUsage{
    for(const bucket of g.buckets.slice(0,20)){
     const b=object(bucket),fraction=b.remaining_fraction
     if(typeof fraction!=='number'||!Number.isFinite(fraction)||fraction<0||fraction>1)continue
-    windows.push({name:typeof b.window==='string'?b.window.slice(0,100):'',usedPercent:(1-fraction)*100,resetsAt:typeof b.reset_time==='string'&&Number.isFinite(Date.parse(b.reset_time))?b.reset_time:null})
+    windows.push({name:typeof b.window==='string'?b.window.slice(0,100):'',usedPercent:(1-fraction)*100,resetsAt:typeof b.reset_time==='string'&&Date.parse(b.reset_time)>0?b.reset_time:null})
    }
    if(windows.length)meters.push({name:g.name.slice(0,120),windows})
   }
   if(!meters.length)throw new Error('empty')
   // The compact ring uses the most consumed model group's windows; all groups remain available in the snapshot.
   const windows=meters.reduce((best,m)=>Math.max(...m.windows.map(w=>w.usedPercent))>Math.max(...best.map(w=>w.usedPercent))?m.windows:best,meters[0]!.windows)
-  return {...base,meters,session:windows[0],...(windows[1]?{weekly:windows[1]}:{}),readAt:new Date().toISOString()}
+  const weekly=windows.find(w=>w.name==='weekly'||w.name==='7d'),session=windows.find(w=>w!==weekly)
+  return {...base,meters,...(session?{session}:{}),...(weekly?{weekly}:{}),readAt:new Date().toISOString()}
  }catch{return {...base,error:'Não foi possível consultar o Antigravity; confira a CLI e o login.'}}
 }

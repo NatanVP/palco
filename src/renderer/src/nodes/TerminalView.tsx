@@ -8,6 +8,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { isGlobalShortcut } from '../shortcuts'
 import { TerminalFeed } from './terminal-feed'
 import { registerTerminal } from './terminal-registry'
+import { correctZoomedMouse } from './zoom-mouse'
 import { t } from '../i18n'
 
 /** Terminal xterm ligado ao PTY do main: snapshot + seq, descartando chunks já incluídos no snapshot. */
@@ -63,6 +64,7 @@ export function TerminalView({ id, fontSize: explicitFontSize, fontFamily: expli
     const fit = new FitAddon()
     term.loadAddon(fit)
     term.open(el)
+    const offZoomMouse = correctZoomedMouse(el)
     // Atalhos globais do app não vão ao PTY (Ctrl+Shift+L abre Partituras; Ctrl+L continua sendo do shell).
     term.attachCustomKeyEventHandler((e) => !isGlobalShortcut(e))
     // Foco do teclado neste terminal: o aviso de "Monitorar Atividade" dele fica calado enquanto isso.
@@ -120,6 +122,7 @@ export function TerminalView({ id, fontSize: explicitFontSize, fontFamily: expli
     return () => {
       disposed = true
       unregister()
+      offZoomMouse()
       ro.disconnect()
       selection.dispose()
       autoCopy.dispose()

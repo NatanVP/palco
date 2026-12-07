@@ -44,8 +44,8 @@ it("preset com conta passa pelo handler real de agentes",()=>{
  accounts.add({name:'Agy',agent:'antigravity',configDir:'/fake/home'});const routes=createAgentRoutes(catalog,store,undefined,undefined,{accounts});const result=routes['POST /preset/create']!({caller:{} as TerminalNode,url:new URL('http://palco'),body:{name:'Agy',agent:'antigravity',command:'agy',account:'Agy'}})
  expect(JSON.parse(result.body)).toMatchObject({account:'Agy',accounts:['Default','Agy']})
 })
-it('risco: consultar uso Antigravity nunca executa um prompt enquanto consumo de cota não foi descartado',async()=>{
- const run=vi.fn(async()=>({}));const result=await queryAntigravityUsage('/fake/home',{run,timeoutMs:90000});expect(run).not.toHaveBeenCalled();expect(result.error).toBeTruthy();expect(result.session).toBeUndefined()
+it('risco: consultar uso Antigravity usa o subcomando sem inferência e falha sem inventar números',async()=>{
+ const run=vi.fn(async(..._args:unknown[])=>({}));const result=await queryAntigravityUsage('/fake/home',{run,timeoutMs:90000});expect(run).toHaveBeenCalledOnce();expect(run.mock.calls[0]).not.toContainEqual(expect.arrayContaining(['-p']));expect(result.error).toBeTruthy();expect(result.session).toBeUndefined()
 })
 it("recrutar resolve conta Antigravity pelo mesmo resolver usado no servidor e recusa outra CLI",async()=>{
  const {resolveAccountId}=await import('../src/main/accounts/routes');const store=new AccountStore(join(temp(),'accounts'));const account=store.add({name:'Agy',agent:'antigravity',configDir:'/fake/home'})
