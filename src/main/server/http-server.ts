@@ -42,6 +42,7 @@ import { createAgentRoutes } from '../agents/routes'
 import { mt } from '../i18n'
 import { resolveAgentForCommand } from '../agents/command-resolution'
 import { agentForCommand } from '../../shared/agent-command'
+import { rawChunks } from './raw-input'
 
 export interface ServerDeps {
   /** Vários workspaces: cada chamador usa o do próprio terminal. */
@@ -591,7 +592,10 @@ export async function startServer(socketPath: string, deps: ServerDeps, options:
         const node = terminalTarget(ctx, str(ctx.body, 'to'))
         if (!terminals.isRunning(node.id)) throw new HttpError(410, 'terminal encerrado')
         if (!terminals.write) throw new HttpError(501, 'entrada crua indisponível')
-        terminals.write(node.id, str(ctx.body, 'data'))
+        for (const [index, chunk] of rawChunks(str(ctx.body, 'data')).entries()) {
+          if (index > 0) await new Promise((r) => setTimeout(r, RAW_ENTER_DELAY_MS))
+          terminals.write(node.id, chunk)
+        }
         // Um instante para a tela reagir à tecla: quem usa `--raw` decide o próximo passo pelo que aparece nela.
         await new Promise((r) => setTimeout(r, RAW_SETTLE_MS))
         return text(terminals.screenText(node.id))
@@ -1238,6 +1242,8 @@ function stopper(terminals: ServerDeps['terminals']): ((id: string) => Promise<v
 
 /** Quanto `ask --raw` espera antes de devolver a tela. */
 const RAW_SETTLE_MS = 600
+/** Pausa entre o texto e o Enter do `--raw` (a mesma da entrega de prompts). */
+const RAW_ENTER_DELAY_MS = 150
 
 /** `recall --last` e `--from/--to` (datas no fuso deste computador; `--to` inclui o dia inteiro) em segundos. */
 function recallPeriod(p: URLSearchParams): { since?: number; until?: number } {

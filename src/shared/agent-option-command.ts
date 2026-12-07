@@ -3,7 +3,7 @@ import { AGENT_OPTIONS, EXCLUDED_AGENT_OPTIONS, MANAGED_AGENT_FLAGS, type AgentO
 
 interface Match { start: number; end: number; values: string[] }
 const names = (o: Pick<AgentOption, 'flag' | 'aliases'>): readonly string[] => [o.flag, ...o.aliases]
-const excludedValues = new Set(['--settings', '--append-system-prompt-file', '--config', '--cloud', '--environment', '--file', '--teleport', '--input-format', '--output-format', '--json-schema', '--max-budget-usd', '--permission-prompts'])
+const excludedValues = new Set(['--settings', '--append-system-prompt-file', '--config', '--cloud', '--env', '--environment', '--file', '--teleport', '--input-format', '--output-format', '--json-schema', '--max-budget-usd', '--permission-prompts'])
 
 function matches(line: string, wanted: AgentOption): Match[] {
   const tokens = splitCommandTokens(line), found: Match[] = []

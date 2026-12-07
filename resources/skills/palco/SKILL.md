@@ -57,6 +57,17 @@ Notas podem ser encadeadas. Quando uma nota ligada ao seu terminal também está
 
 **Importante:** por padrão, o nome de uma nota vem da primeira linha do texto. Quando você escreve ou edita uma nota e muda a primeira linha, a nota pode ser renomeada automaticamente — a resposta do comando informa o novo nome quando isso acontece. Notas criadas com `--name`, ou renomeadas pelo usuário, mantêm o nome qualquer que seja o conteúdo. Prefira `palco note create --name "..."` quando for usar a nota de novo depois.
 
+## Tarefa nova começa com o agente limpo
+
+Antes de delegar uma tarefa **nova** a um agente, o orquestrador limpa o contexto dele:
+
+1. `palco check "Nome"`: só prossiga se ele estiver parado. Nunca limpe quem está trabalhando.
+2. `palco ask "Nome" --raw "/clear\n"`
+3. Confira na tela devolvida que a conversa reiniciou. Se `/clear` ficou escrito na caixa, mande só o Enter: `palco ask "Nome" --raw "\n"`.
+4. Mande a tarefa completa, com todo o contexto: ele não lembra de nada do que veio antes.
+
+Não limpe para correção, pergunta ou continuação da **mesma** tarefa, nem terminais que não são de agente (num shell, `/clear` não existe).
+
 ## Memória e grafo compartilhados
 
 Os agentes do canvas podem ter as mesmas ferramentas MCP: `ai-memory` (memória do projeto) e `graphify-local` (grafo do código). Só vale quando elas aparecem na sua sessão; sem elas, siga normalmente.

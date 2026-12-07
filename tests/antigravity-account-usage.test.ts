@@ -4,13 +4,13 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {ACCOUNT_PROVIDERS} from '../src/main/providers/provider-library'
 import {accountCommand} from '../src/main/accounts/cli-auth'
-import {parseAntigravityUsage} from '../src/main/usage/antigravity-usage'
+import {parseAntigravityUsage,queryAntigravityUsage} from '../src/main/usage/antigravity-usage'
 import {loginTerminal} from '../src/main/accounts/login-terminal'
 import type {Account} from '../src/shared/model'
 it('Antigravity integrado tem HOME isolado, login sem args, status por existência e logout restrito à conta',async()=>{
  const home=mkdtempSync(join(tmpdir(),'palco-agy-'));try{
  const p=ACCOUNT_PROVIDERS.find(p=>p.id==='antigravity')!;expect(p.command).toBe('agy');const a={id:'a',name:'Agy',agent:'antigravity',configDir:home} as Account
- expect(await accountCommand(a,p,'status')).toEqual({connected:false});const token=join(home,'.gemini/antigravity-cli/antigravity-oauth-token');mkdirSync(join(home,'.gemini/antigravity-cli'),{recursive:true});writeFileSync(token,'FAKE');const other=join(home,'preservar');writeFileSync(other,'ok');expect(await accountCommand(a,p,'status')).toEqual({connected:true});await accountCommand(a,p,'logout');expect(existsSync(token)).toBe(false);expect(existsSync(other)).toBe(true)
+ expect(await accountCommand(a,p,'status',async()=>{throw new Error('sem login')})).toEqual({connected:false});const token=join(home,'.gemini/antigravity-cli/antigravity-oauth-token');mkdirSync(join(home,'.gemini/antigravity-cli'),{recursive:true});writeFileSync(token,'FAKE');const other=join(home,'preservar');writeFileSync(other,'ok');expect(await accountCommand(a,p,'status')).toEqual({connected:true});await accountCommand(a,p,'logout');expect(existsSync(token)).toBe(false);expect(existsSync(other)).toBe(true)
  const terminal=loginTerminal(a,p,{cwd:home,floorId:null,name:'Login'});expect(terminal.command).toContain('HOME=');expect(terminal.command).toContain('XDG_CONFIG_HOME=');expect(terminal.command).toContain('-u JETSKI_OAUTH_TOKEN');expect(terminal.command).toMatch(/agy$/)
  }finally{rmSync(home,{recursive:true,force:true})}
 })
@@ -34,4 +34,16 @@ it('caminhos absolutos de CLIs personalizados são resolvidos e diretórios não
 it('leituras conservam o id do provedor personalizado para que a linha correta receba os anéis',async()=>{
  const {queryProviderUsage}=await import('../src/main/usage/provider-query');const {ProviderLibrary}=await import('../src/main/providers/provider-library');const home=mkdtempSync(join(tmpdir(),'palco-custom-usage-'))
  try{const lib=new ProviderLibrary(home,[{...ACCOUNT_PROVIDERS.find(p=>p.id==='claude')!,id:'my-claude'}]);lib.ensure();const result=await queryProviderUsage({id:'a',name:'Custom',agent:'claude',providerId:'my-claude',configDir:'/fake'},lib,async()=>({response:{response:{rate_limits_available:true,rate_limits:{five_hour:{utilization:20}}}}}));expect(result.providerId).toBe('my-claude');expect(result.session?.usedPercent).toBe(20)}finally{rmSync(home,{recursive:true,force:true})}
+})
+it('consulta o subcomando usage, que não gasta cota, com o HOME da conta',async()=>{
+ const run=vi.fn(async(..._args:unknown[])=>({status:'SUCCESS',command:{data:{groups:[{name:'Gemini',buckets:[{window:'weekly',remaining_fraction:0.9,reset_time:'1970-01-01T00:00:00Z'},{window:'5h',remaining_fraction:0.6,reset_time:'2026-12-07T22:00:00Z'}]}]}}}))
+ const result=await queryAntigravityUsage('/fake/home',{run,timeoutMs:1000})
+ expect(run.mock.calls[0]![1]).toEqual(['usage','--json']);expect(run.mock.calls[0]![2]).toMatchObject({HOME:'/fake/home',XDG_CONFIG_HOME:'/fake/home/.config'})
+ expect(result.session?.usedPercent).toBeCloseTo(40);expect(result.weekly?.usedPercent).toBeCloseTo(10);expect(result.weekly?.resetsAt).toBeNull()
+})
+it('reconhece o login guardado fora da pasta da conta (sem arquivo de token)',async()=>{
+ const home=mkdtempSync(join(tmpdir(),'palco-agy-keyring-'));try{
+ const p=ACCOUNT_PROVIDERS.find(p=>p.id==='antigravity')!,a={id:'a',name:'Agy',agent:'antigravity',configDir:home} as Account
+ expect(await accountCommand(a,p,'status',async()=>({status:'SUCCESS',command:{data:{groups:[{name:'G',buckets:[{window:'5h',remaining_fraction:1}]}]}}}))).toEqual({connected:true})
+ }finally{rmSync(home,{recursive:true,force:true})}
 })

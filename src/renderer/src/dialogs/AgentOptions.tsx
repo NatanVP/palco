@@ -11,7 +11,7 @@ import './agent-options.css'
 /** A linha de comando é a fonte do estado; editar o texto também atualiza os interruptores. */
 export function AgentOptions({ agent, command, onChange }: { agent: AgentKind; command: string; onChange(command: string): void }) {
   const [search, setSearch] = useState('')
-  if (agent !== 'claude' && agent !== 'codex') return null
+  if (agent !== 'claude' && agent !== 'codex' && agent !== 'antigravity') return null
   const locale = getLocale(), language = locale === 'pt-BR' || locale === 'es' ? locale : 'en'
   const invalid = !firstLine(command) || commandLineError(firstLine(command)) !== null
   const options = AGENT_OPTIONS.filter(o => o.agent === agent && [o.flag, ...o.aliases].some(flag => flag.toLowerCase().includes(search.toLowerCase().trim())))

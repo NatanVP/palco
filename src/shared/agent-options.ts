@@ -2,8 +2,8 @@ import { ptBR } from './i18n/catalogs/pt-BR'
 import { en } from './i18n/catalogs/en'
 import { es } from './i18n/catalogs/es'
 
-/** Catálogo conferido com claude --help 2.1.332 e codex --help 0.171.0. */
-export type OptionAgent = 'claude' | 'codex'
+/** Catálogo conferido com claude --help 2.1.332 e codex --help 0.171.0 e agy --help 1.5.25. */
+export type OptionAgent = 'claude' | 'codex' | 'antigravity'
 export interface AgentOption {
   agent: OptionAgent
   flag: string
@@ -17,7 +17,7 @@ export interface AgentOption {
   dangerValues?: readonly string[]
   exclusive?: readonly string[]
 }
-export const AGENT_OPTION_VERSIONS = { claude: '2.1.332', codex: '0.171.0' } as const
+export const AGENT_OPTION_VERSIONS = { claude: '2.1.332', codex: '0.171.0', antigravity: '1.5.25' } as const
 export const MANAGED_AGENT_FLAGS = ['--settings', '--append-system-prompt-file'] as const
 /** Configurações -c do Codex são mantidas pela integração, sem campo livre neste editor. */
 export const MANAGED_CODEX_CONFIG = ['notify', 'developer_instructions'] as const
@@ -89,6 +89,21 @@ export const AGENT_OPTIONS: readonly AgentOption[] = [
   {"agent": "codex","flag": "--search","aliases": [],"kind": "boolean","explanation": explanation('agentOptions.codex.search'),"risk": "normal"},
   {"agent": "codex","flag": "--no-alt-screen","aliases": [],"kind": "boolean","explanation": explanation('agentOptions.codex.no_alt_screen'),"risk": "normal"},
   {"agent": "codex","flag": "--no-daemon","aliases": [],"kind": "boolean","explanation": explanation('agentOptions.codex.no_daemon'),"risk": "normal"},
+  {"agent": "antigravity", "flag": "--add-dir", "aliases": [], "kind": "list", "explanation": explanation('agentOptions.antigravity.add_dir'), "risk": "normal", "repeat": true},
+  {"agent": "antigravity", "flag": "--agent", "aliases": [], "kind": "text", "explanation": explanation('agentOptions.antigravity.agent'), "risk": "normal"},
+  {"agent": "antigravity", "flag": "--continue", "aliases": ["-c"], "kind": "boolean", "explanation": explanation('agentOptions.antigravity.continue'), "risk": "normal", "exclusive": ["--conversation"]},
+  {"agent": "antigravity", "flag": "--conversation", "aliases": ["--resume", "-r"], "kind": "text", "explanation": explanation('agentOptions.antigravity.conversation'), "risk": "normal", "exclusive": ["--continue"]},
+  {"agent": "antigravity", "flag": "--dangerously-skip-permissions", "aliases": [], "kind": "boolean", "explanation": explanation('agentOptions.antigravity.dangerously_skip_permissions'), "risk": "danger"},
+  {"agent": "antigravity", "flag": "--effort", "aliases": [], "kind": "choice", "explanation": explanation('agentOptions.antigravity.effort'), "risk": "normal", "values": ["low", "medium", "high", "xhigh", "max"]},
+  {"agent": "antigravity", "flag": "--log-file", "aliases": [], "kind": "text", "explanation": explanation('agentOptions.antigravity.log_file'), "risk": "normal"},
+  {"agent": "antigravity", "flag": "--mode", "aliases": [], "kind": "choice", "explanation": explanation('agentOptions.antigravity.mode'), "risk": "normal", "values": ["accept-edits", "auto", "plan"], "dangerValues": ["auto"]},
+  {"agent": "antigravity", "flag": "--model", "aliases": [], "kind": "text", "explanation": explanation('agentOptions.antigravity.model'), "risk": "normal"},
+  {"agent": "antigravity", "flag": "--new-project", "aliases": [], "kind": "boolean", "explanation": explanation('agentOptions.antigravity.new_project'), "risk": "normal"},
+  {"agent": "antigravity", "flag": "--project", "aliases": [], "kind": "text", "explanation": explanation('agentOptions.antigravity.project'), "risk": "normal"},
+  {"agent": "antigravity", "flag": "--prompt-interactive", "aliases": ["-i"], "kind": "text", "explanation": explanation('agentOptions.antigravity.prompt_interactive'), "risk": "normal"},
+  {"agent": "antigravity", "flag": "--remote-agent", "aliases": [], "kind": "boolean", "explanation": explanation('agentOptions.antigravity.remote_agent'), "risk": "danger"},
+  {"agent": "antigravity", "flag": "--remote-control", "aliases": [], "kind": "boolean", "explanation": explanation('agentOptions.antigravity.remote_control'), "risk": "danger"},
+  {"agent": "antigravity", "flag": "--sandbox", "aliases": [], "kind": "boolean", "explanation": explanation('agentOptions.antigravity.sandbox'), "risk": "normal"}
 ]
 
 /** Exclusões explícitas permitem detectar mudanças na ajuda sem oferecer opções incompatíveis. */
@@ -117,4 +132,13 @@ export const EXCLUDED_AGENT_OPTIONS: readonly { agent: OptionAgent; flag: string
   {"agent": "codex","flag": "--config","aliases": ["-c"],"reason": "managed"},
   {"agent": "codex","flag": "--help","aliases": ["-h"],"reason": "informational"},
   {"agent": "codex","flag": "--version","aliases": ["-V"],"reason": "informational"},
+  { agent: 'antigravity', flag: '--print', aliases: ["-p", "--prompt"], reason: 'Só para o modo sem tela ou controlada pela integração.' },
+  { agent: 'antigravity', flag: '--print-timeout', aliases: [], reason: 'Só para o modo sem tela ou controlada pela integração.' },
+  { agent: 'antigravity', flag: '--input-format', aliases: [], reason: 'Só para o modo sem tela ou controlada pela integração.' },
+  { agent: 'antigravity', flag: '--output-format', aliases: [], reason: 'Só para o modo sem tela ou controlada pela integração.' },
+  { agent: 'antigravity', flag: '--json-schema', aliases: [], reason: 'Só para o modo sem tela ou controlada pela integração.' },
+  { agent: 'antigravity', flag: '--disable-slash-commands', aliases: [], reason: 'Só para o modo sem tela ou controlada pela integração.' },
+  { agent: 'antigravity', flag: '--settings', aliases: [], reason: 'Só para o modo sem tela ou controlada pela integração.' },
+  { agent: 'codex', flag: '--cloud', aliases: [], reason: 'Sessão no Codex Cloud, fora do computador: não é um terminal local.' },
+  { agent: 'codex', flag: '--env', aliases: [], reason: 'Sessão no Codex Cloud, fora do computador: não é um terminal local.' }
 ]
