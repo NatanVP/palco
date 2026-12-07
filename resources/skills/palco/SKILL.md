@@ -56,3 +56,11 @@ As mudanças aparecem no canvas do palco em tempo real. Notas aceitam markdown.
 Notas podem ser encadeadas. Quando uma nota ligada ao seu terminal também está ligada a outras notas, você pode ler e escrever todas as notas da cadeia. Use `palco list` para ver a árvore completa — notas encadeadas aparecem indentadas sob a nota-mãe.
 
 **Importante:** por padrão, o nome de uma nota vem da primeira linha do texto. Quando você escreve ou edita uma nota e muda a primeira linha, a nota pode ser renomeada automaticamente — a resposta do comando informa o novo nome quando isso acontece. Notas criadas com `--name`, ou renomeadas pelo usuário, mantêm o nome qualquer que seja o conteúdo. Prefira `palco note create --name "..."` quando for usar a nota de novo depois.
+
+## Memória e grafo compartilhados
+
+Os agentes do canvas podem ter as mesmas ferramentas MCP: `ai-memory` (memória do projeto) e `graphify-local` (grafo do código). Só vale quando elas aparecem na sua sessão; sem elas, siga normalmente.
+
+- Antes de delegar, consulte a memória sobre o tema e mande no prompt o que for relevante. Peça ao outro agente que consulte o `graphify-local` em vez de varrer o repositório.
+- Decisão que os outros precisam saber depois: grave na memória quando o usuário pedir, ou numa nota conectada.
+- Se um agente não enxergar a memória ou o grafo, use a skill `palco-memoria`.
