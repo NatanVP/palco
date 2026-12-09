@@ -136,3 +136,14 @@ export function formatNote(text: string, start: number, end: number, command: No
   const marker = command.kind === 'bold' ? '**' : command.kind === 'italic' ? '*' : command.kind === 'strike' ? '~~' : '`'.repeat(Math.max(1, ...[...body.matchAll(/`+/g)].map(m => m[0].length + 1)))
   return replace(lo, hi, marker + body + marker, lo + marker.length, lo + marker.length + body.length)
 }
+
+/** Marca ou desmarca a n-ésima caixinha (na ordem em que aparecem formatadas), pulando blocos de código. */
+export function toggleTask(text: string, index: number): string {
+  let fence = '', seen = 0
+  return text.split('\n').map(line => {
+    const mark = /^[\s>]*(`{3,}|~{3,})/.exec(line)?.[1]
+    if (mark) { if (!fence) fence = mark; else if (mark.startsWith(fence)) fence = ''; return line }
+    if (fence) return line
+    return line.replace(/^([\s>]*(?:[-*+]|\d+[.)])\s+\[)([ xX])(?=\]\s+\S)/, (all, head: string, state: string) => seen++ === index ? head + (state === ' ' ? 'x' : ' ') : all)
+  }).join('\n')
+}

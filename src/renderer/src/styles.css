@@ -639,6 +639,13 @@ button.danger { color: var(--button-danger, #ff9b9b); }
 .node.lifted { z-index: 60; box-shadow: 0 24px 80px #000c, 0 0 0 1px #ffffff1f; }
 .lift-close { margin-left: auto; border: 0; background: transparent; color: var(--muted-fg, #9a9aa5); cursor: pointer; font-size: 14px; padding: 0 6px; }
 .lift-close:hover { color: var(--text); }
+.node-full { display: grid; place-items: center; flex: none; margin-left: auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted-fg, #9a9aa5); cursor: pointer; }
+.node-full:hover { color: var(--text); background: #ffffff14; }
+.lift-close + .node-full { margin-left: 0; }
+.node.full { border-radius: 0; }
+.node.full .node-header { cursor: default; }
+/* Em tela cheia o que flutua sobre o canvas sai da frente: o cabeçalho do card (com o botão de voltar) fica no topo. */
+.canvas-area:has(.node.full) :is(.top-left, .top-right, .dock, .contextual-row, .floor-chrome, .minimap) { display: none; }
 .drawing-text-editor { caret-color: currentColor; }
 /* Dock de borda: painel lateral do tamanho real da tela; o resto do canvas continua vivo. */
 .node.docked { z-index: 55; }

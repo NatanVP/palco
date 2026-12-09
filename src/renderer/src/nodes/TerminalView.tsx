@@ -9,6 +9,7 @@ import { isGlobalShortcut } from '../shortcuts'
 import { TerminalFeed } from './terminal-feed'
 import { registerTerminal } from './terminal-registry'
 import { correctZoomedMouse } from './zoom-mouse'
+import { wordDelete } from './word-delete'
 import { t } from '../i18n'
 
 /** Terminal xterm ligado ao PTY do main: snapshot + seq, descartando chunks já incluídos no snapshot. */
@@ -66,7 +67,7 @@ export function TerminalView({ id, fontSize: explicitFontSize, fontFamily: expli
     term.open(el)
     const offZoomMouse = correctZoomedMouse(el)
     // Atalhos globais do app não vão ao PTY (Ctrl+Shift+L abre Partituras; Ctrl+L continua sendo do shell).
-    term.attachCustomKeyEventHandler((e) => !isGlobalShortcut(e))
+    term.attachCustomKeyEventHandler((e) => !wordDelete(e, (data) => window.palco.terminal.write(id, data)) && !isGlobalShortcut(e))
     // Foco do teclado neste terminal: o aviso de "Monitorar Atividade" dele fica calado enquanto isso.
     const onFocus = (): void => window.palco.terminal.setFocused(id)
     const onBlur = (): void => window.palco.terminal.setFocused(null)

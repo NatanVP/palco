@@ -1,6 +1,6 @@
 import 'katex/dist/katex.min.css'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import ReactMarkdown, { type Components } from 'react-markdown'
+import { createContext, useContext, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown'
 import rehypeKatex from 'rehype-katex'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -34,7 +34,18 @@ function CodeBlock({ language, code }: { language: string; code: string }) {
   </div>
 }
 
+const TaskContext = createContext<((index: number) => void) | undefined>(undefined)
+
+/** Caixinha de tarefa: com `onTask` fica clicável, e a posição entre elas diz qual linha do texto mudar. O tipo é fixo para o input não ser recriado no meio do clique. */
+function TaskBox({ node: _node, disabled, checked, ...rest }: ComponentProps<'input'> & ExtraProps) {
+  const onTask = useContext(TaskContext)
+  if (!onTask) return <input {...rest} disabled={disabled} checked={checked} readOnly />
+  return <input {...rest} checked={checked === true} onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
+    onChange={e => onTask([...e.currentTarget.closest('.chat-md')!.querySelectorAll('input[type="checkbox"]')].indexOf(e.currentTarget))} />
+}
+
 const components: Components = {
+  input: TaskBox,
   // Sem HTML cru: o conteúdo vem do agente. Imagens remotas não carregam (só texto alternativo); links só http(s), abertos pelo navegador do sistema.
   img: ({ alt }) => <span className="chat-img-alt">{alt ? t('chat.Markdown.imagem_alt', { alt }) : t('chat.Markdown.imagem')}</span>,
   a: ({ href, children }) => {
@@ -51,6 +62,6 @@ const components: Components = {
 }
 
 /** Markdown do agente: GFM (tabelas, listas de tarefa), código com Copiar, matemática TeX (KaTeX) e Mermaid. Nunca HTML cru. */
-export function Markdown({ source }: { source: string }) {
-  return <div className="chat-md"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: 'ignore' }]]} components={components} skipHtml>{normalizeMath(source)}</ReactMarkdown></div>
+export function Markdown({ source, onTask }: { source: string; onTask?: ((index: number) => void) | undefined }) {
+  return <TaskContext.Provider value={onTask}><div className="chat-md"><ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: 'ignore' }]]} components={components} skipHtml>{normalizeMath(source)}</ReactMarkdown></div></TaskContext.Provider>
 }
