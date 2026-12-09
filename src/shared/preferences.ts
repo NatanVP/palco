@@ -51,6 +51,7 @@ const SCHEMA = {
   cameraMovement: oneOf(['glide', 'instant'] as const, 'movimento de câmera inválido', 'glide'),
   focusNodeOnHover: bool(false),
   rightDragPansCanvas: bool(false),
+  canvasWheel: oneOf(['pan', 'zoom'] as const, 'ação da roda inválida', 'pan'),
   confirmFileDelete: bool(true),
   zoomStepPercent: nullable(int(2, 50, 10, 'passo de zoom inválido (2–50)')),
   alwaysCopyAttachments: bool(false),

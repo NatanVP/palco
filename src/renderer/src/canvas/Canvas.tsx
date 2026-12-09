@@ -1,4 +1,4 @@
-import { matchesShortcut, matchesZoomWheel, usePreferences } from '../settings/preferences'
+import { matchesShortcut, matchesZoomWheel, usePreferences, getPreferences } from '../settings/preferences'
 import { isEditingElsewhere, shouldHoverFocus } from './screen-options'
 import { snapFrame } from './commands/snap'
 import { installHistoryKeys, ownsHistoryFocus } from './history-keys'
@@ -49,7 +49,7 @@ import { ContextMenu, type MenuEntry } from './ContextMenu'
 import { canvasMenu, scoresMenu, type ScoreAction } from './menu-items'
 import { paperVars } from '../nodes/note-colors'
 import { floorGroups } from '../../../shared/groups'
-import { Check, FileSymlink } from 'lucide-react'
+import { Check, FileSymlink, Maximize2, Minimize2 } from 'lucide-react'
 import { StackRename } from '../nodes/StackRename'
 import { LinkCard } from '../nodes/LinkCard'
 import { LINK_MIN, linkNode } from '../nodes/link'
@@ -168,8 +168,11 @@ export function Canvas({ ws, camera, onCamera, linkFrom, onLink, selectedConn, o
   const [dockWidths, setDockWidths] = useState<Partial<Record<PanelKind, number>>>(() => { try { return JSON.parse(localStorage.getItem('palco.dockWidths') ?? '{}') as Partial<Record<PanelKind, number>> } catch { return {} } })
   const [panelDrag, setPanelDrag] = useState<{ id: string; dx: number; dy: number; zone: 'leading' | 'trailing' | null } | null>(null)
   const [dockWidthLive, setDockWidthLive] = useState<number | null>(null)
-  const panelRect = (n: CanvasNode): { rect: ReturnType<typeof liftRect>; mode: 'lift' | 'dock' } | null => {
+  const [fullId, setFullId] = useState<string | null>(null)
+  useEffect(() => { setFullId(null) }, [ws.id, ws.activeFloor])
+  const panelRect = (n: CanvasNode): { rect: ReturnType<typeof liftRect>; mode: 'lift' | 'dock' | 'full' } | null => {
     if (view.w <= 0 || !isLiftable(n)) return null
+    if (fullId === n.id) return { rect: { x: 0, y: 0, w: view.w, h: view.h }, mode: 'full' }
     if (dock.liftedId === n.id) return { rect: liftRect(n, view), mode: 'lift' }
     if (dock.dockedId === n.id) return { rect: dockRect(panelKindOf(n), dock.edge, view, { leadingInset, width: dockWidthLive ?? dockWidths[panelKindOf(n)] }), mode: 'dock' }
     return null
@@ -494,6 +497,8 @@ export function Canvas({ ws, camera, onCamera, linkFrom, onLink, selectedConn, o
       // Sem o modificador do zoom, a roda (ou o trackpad) move a vista, já que arrastar o fundo agora faz o laço. Dentro de um card, o card rola.
       if (!matchesZoomWheel(e)) {
         if ((e.target as Element).closest?.('.node')) return
+      }
+      if (!matchesZoomWheel(e) && getPreferences().canvasWheel !== 'zoom') {
         e.preventDefault()
         const cam = camRef.current
         onCamera({ zoom: cam.zoom, offset: { x: cam.offset.x - e.deltaX, y: cam.offset.y - e.deltaY } })
@@ -1141,6 +1146,8 @@ export function Canvas({ ws, camera, onCamera, linkFrom, onLink, selectedConn, o
             completed={completed.has(n.id)}
             lifted={panelRect(n)?.mode === 'lift'}
             docked={panelRect(n)?.mode === 'dock' ? dock.edge : undefined}
+            full={panelRect(n)?.mode === 'full'}
+            onToggleFull={isLiftable(n) ? () => { const next = fullId === n.id ? null : n.id; setFullId(next); if (next) { onSelectOnly?.(next); requestAnimationFrame(() => terminalHandle(next)?.focus()) } } : undefined}
             onUnlift={() => onDock?.(dock.liftedId === n.id ? dismissLift(dock) : { ...dock, dockedId: null })}
             linking={linkFrom !== null}
             isLinkSource={linkFrom === n.id}
@@ -1164,6 +1171,7 @@ export function Canvas({ ws, camera, onCamera, linkFrom, onLink, selectedConn, o
             onUnredact={() => commitGroup([{ type: 'node.patch', id: n.id, patch: { redacted: false } }], false)}
             onLink={onLink}
             onHeaderDown={(e) => {
+              if (panelRect(n)?.mode === 'full') return
               if (panelRect(n)) { begin(e, { kind: 'panel', id: n.id, start: { x: e.clientX, y: e.clientY } }); return }
               // Card de uma seleção maior (ou Alt): arrasta a seleção inteira; Alt solta cópias.
               const own = membersOf(n.id), inSel = selection.has(n.id)
@@ -1242,6 +1250,8 @@ interface FrameProps {
   /** Turno concluído e ainda não visto: selo ✓ no cabeçalho do card. */
   completed?: boolean
   lifted?: boolean
+  full?: boolean
+  onToggleFull?: (() => void) | undefined
   /** Encaixado numa borda: painel lateral do tamanho real da tela, que se arrasta pelo cabeçalho e se alarga pela borda de dentro. */
   docked?: DockEdge
   onUnlift?(): void
@@ -1279,12 +1289,12 @@ interface FrameProps {
   onTab?(id: string): void
 }
 
-function NodeFrame({ node, frame, completed = false, lifted = false, docked, onUnlift, linking, isLinkSource, selected, peers, remotePeers = [], onCutRemote, workspaceId, onGoToFloor, onToggleSelect, onSelectOnly, onBodyFocus, onHeaderFocus, renaming, onRename, onLink, onHeaderDown, onResizeDown, onOpenFile, tabs, stack, onOpenLink, onTab, sizeReadout = false, onUnredact, held = false }: FrameProps) {
+function NodeFrame({ node, frame, completed = false, lifted = false, docked, full = false, onToggleFull, onUnlift, linking, isLinkSource, selected, peers, remotePeers = [], onCutRemote, workspaceId, onGoToFloor, onToggleSelect, onSelectOnly, onBodyFocus, onHeaderFocus, renaming, onRename, onLink, onHeaderDown, onResizeDown, onOpenFile, tabs, stack, onOpenLink, onTab, sizeReadout = false, onUnredact, held = false }: FrameProps) {
   const kindClass = node.kind === 'terminal' ? node.agent : node.kind
   return (
     <div
       data-node-id={node.id}
-      className={`node ${kindClass}${lifted ? ' lifted' : ''}${docked ? ' lifted docked' : ''}${selected ? ' selected' : ''}${isLinkSource ? ' link-source' : ''}${linking && !isLinkSource ? ' link-target' : ''}`}
+      className={`node ${kindClass}${lifted ? ' lifted' : ''}${docked ? ' lifted docked' : ''}${full ? ' lifted full' : ''}${selected ? ' selected' : ''}${isLinkSource ? ' link-source' : ''}${linking && !isLinkSource ? ' link-target' : ''}`}
       style={{ left: frame.pos.x, top: frame.pos.y, width: frame.size.w, height: frame.size.h, ...(frame.scale ? { transform: `scale(${frame.scale})`, transformOrigin: '0 0' } : {}), ...(node.kind === 'note' ? paperVars(node.color) : {}) }}
       onPointerDownCapture={(e) => {
         if (e.button === 2 || linking || e.shiftKey) return
@@ -1363,6 +1373,7 @@ function NodeFrame({ node, frame, completed = false, lifted = false, docked, onU
         )}
         {completed && <span className="completion-badge" data-completion-for={node.id} role="img" aria-label={t('canvas.Canvas.turno_concluido')} title={t('canvas.Canvas.turno_concluido')}><Check size={12} strokeWidth={3} aria-hidden="true" /></span>}
         {(lifted || docked) && <button type="button" className="lift-close" aria-label={docked ? t('canvas.Canvas.desencaixar_elemento') : t('canvas.Canvas.recolher_elemento_elevado')} title={docked ? t('canvas.Canvas.desencaixar') : t('canvas.Canvas.recolher_esc')} onPointerDown={(e) => e.stopPropagation()} onClick={onUnlift}>⤡</button>}
+        {onToggleFull && <button type="button" className="node-full" aria-pressed={full} aria-label={full ? t('canvas.Canvas.sair_da_tela_cheia') : t('canvas.Canvas.tela_cheia')} title={full ? t('canvas.Canvas.sair_da_tela_cheia') : t('canvas.Canvas.tela_cheia')} onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()} onClick={onToggleFull}>{full ? <Minimize2 size={13} aria-hidden="true" /> : <Maximize2 size={13} aria-hidden="true" />}</button>}
         {node.kind === 'terminal' && node.environment && node.environment.kind !== 'local' && (
           <span className="env-chip" title={t('canvas.Canvas.executa_em_v1', { v1: environmentLabel(node.environment) })}>{environmentLabel(node.environment)}</span>
         )}
@@ -1406,7 +1417,7 @@ function NodeFrame({ node, frame, completed = false, lifted = false, docked, onU
         {sizeReadout && <span className="portal-size" aria-live="off">{Math.round(frame.size.w)} × {Math.round(frame.size.h)}</span>}
       </div>}
       {node.kind === 'terminal' && !node.unloaded && !node.redacted && <Composer node={node} />}
-      {docked ? <div className={`dock-resize ${docked}`} aria-label={t('canvas.Canvas.alargar_painel')} onPointerDown={onResizeDown} /> : !lifted && !held && <div className="resize-handle" onPointerDown={onResizeDown} />}
+      {docked ? <div className={`dock-resize ${docked}`} aria-label={t('canvas.Canvas.alargar_painel')} onPointerDown={onResizeDown} /> : !lifted && !full && !held && <div className="resize-handle" onPointerDown={onResizeDown} />}
     </div>
   )
 }

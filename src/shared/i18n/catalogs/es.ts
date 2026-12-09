@@ -1523,4 +1523,11 @@ export const es: Catalog = {
   'dialogs.NewTerminalDialog.antigravity': 'Antigravity',
   'dialogs.NewTerminalDialog.outro': 'Otro',
   'shutdown.processes': 'Cerrando procesos…',
+  'settings.options.canvasWheel': 'Rueda del ratón sobre el fondo',
+  'settings.options.canvasWheel_pan': 'Mueve la vista',
+  'settings.options.canvasWheel_zoom': 'Hace zoom',
+  'settings.hints.canvasWheel': 'Se aplica con el cursor fuera de las tarjetas; dentro, la rueda desplaza el contenido.',
+  'canvas.Canvas.tela_cheia': 'Pantalla completa',
+  'canvas.Canvas.sair_da_tela_cheia': 'Salir de pantalla completa',
+  'main.acao_da_roda_invalida': 'acción de la rueda no válida',
 }

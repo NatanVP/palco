@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { NoteNode } from '../../../shared/model'
-import { NOTE_FORMAT_EVENT, formatNote, type NoteFormatDetail } from '../canvas/contextual'
+import { NOTE_FORMAT_EVENT, formatNote, toggleTask, type NoteFormatDetail } from '../canvas/contextual'
 import { NoteSync } from './note-sync'
 import { Markdown } from '../chat/Markdown'
 import { t } from '../i18n'
@@ -30,6 +30,13 @@ export function NoteView({ id, content, color, fontSize, fontFamily, locked = fa
   const lockedRef = useRef(locked)
   lockedRef.current = locked
   const editor = useRef<HTMLTextAreaElement>(null)
+  const wrap = useRef<HTMLDivElement>(null)
+  // O clique na barra tira o foco (e na visão formatada fecha o editor): a seleção fica guardada aqui.
+  const caret = useRef<[number, number] | null>(null)
+  // Seleção a repor assim que o editor (talvez recém-aberto) estiver na tela com o texto novo.
+  const pending = useRef<[number, number] | null>(null)
+  const renderRef = useRef(render)
+  renderRef.current = render
   const sync = useRef(new NoteSync(content))
   const [text, setText] = useState(content)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -47,23 +54,49 @@ export function NoteView({ id, content, color, fontSize, fontFamily, locked = fa
     if (toWrite !== undefined) void window.palco.node.patch(id, { content: toWrite })
   }
 
+  // O comando chega no invólucro, que existe com o editor aberto ou fechado.
   useEffect(() => {
-    const area = editor.current
-    if (!area) return
+    const target = wrap.current
+    if (!target) return
     const format = (event: Event): void => {
       const e = event as CustomEvent<NoteFormatDetail>
       e.preventDefault()
       if (lockedRef.current) { e.detail.error = t('nodes.NoteView.a_nota_esta_travada'); return }
       try {
-        const next = formatNote(sync.current.text, area.selectionStart, area.selectionEnd, e.detail.command)
+        let source = sync.current.text
+        const area = editor.current
+        let range: [number, number] | null = area ? [area.selectionStart, area.selectionEnd] : caret.current
+        if (!range) {
+          // Nunca editada: uma tarefa ou item novo entra numa linha nova no fim.
+          if ((e.detail.command.kind === 'task' || e.detail.command.kind === 'list') && source && !source.endsWith('\n')) source += '\n'
+          range = [source.length, source.length]
+        }
+        const next = formatNote(source, range[0], range[1], e.detail.command)
         sync.current.edit(next.text); setText(next.text)
         save()
-        requestAnimationFrame(() => { if (area.isConnected) { area.focus(); area.setSelectionRange(next.start, next.end) } })
+        // Sem texto selecionado, tarefa, item e título deixam o cursor no fim da linha: digitar não pode apagar a marca.
+        const line = e.detail.command.kind === 'task' || e.detail.command.kind === 'list' || e.detail.command.kind === 'heading'
+        caret.current = [line && range[0] === range[1] ? next.end : next.start, next.end]
+        if (renderRef.current === 'markdown') setEditing(true)
+        pending.current = caret.current
       } catch (err) { e.detail.error = err instanceof Error ? err.message : t('nodes.NoteView.nao_foi_possivel_formatar_a_no') }
     }
-    area.addEventListener(NOTE_FORMAT_EVENT, format)
-    return () => area.removeEventListener(NOTE_FORMAT_EVENT, format)
-  }, [id])
+    target.addEventListener(NOTE_FORMAT_EVENT, format)
+    return () => target.removeEventListener(NOTE_FORMAT_EVENT, format)
+  }, [id, render, editing])
+
+  useLayoutEffect(() => {
+    const area = editor.current, range = pending.current
+    if (!area || !range) return
+    pending.current = null
+    area.focus()
+    area.setSelectionRange(range[0], range[1])
+  })
+
+  const check = (index: number): void => {
+    const next = toggleTask(sync.current.text, index)
+    sync.current.edit(next); setText(next); save()
+  }
 
   const formatted = render === 'markdown'
   const toggle = (
@@ -73,17 +106,17 @@ export function NoteView({ id, content, color, fontSize, fontFamily, locked = fa
   // Formatado: o texto aparece renderizado (markdown seguro, o mesmo do chat); um clique (ou duplo clique, se travada) abre a edição.
   if (formatted && !editing) {
     return (
-      <div className="note-wrap">
+      <div className="note-wrap" ref={wrap}>
         {toggle}
         <div className="note-preview" role="document" aria-label={t('nodes.NoteView.nota_formatada')} style={noteStyle({ color, fontSize, fontFamily })} tabIndex={0} onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => { if (!locked) setEditing(true) }} onKeyDown={(e) => { if (!locked && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setEditing(true) } }}>
-          {text.trim() ? <Markdown source={text} /> : <span className="note-placeholder">{locked ? t('nodes.NoteView.nota_vazia') : t('nodes.NoteView.clique_para_editar')}</span>}
+          onClick={() => { if (!locked) setEditing(true) }} onKeyDown={(e) => { if (!locked && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setEditing(true) } }}>
+          {text.trim() ? <Markdown source={text} onTask={locked ? undefined : check} /> : <span className="note-placeholder">{locked ? t('nodes.NoteView.nota_vazia') : t('nodes.NoteView.clique_para_editar')}</span>}
         </div>
       </div>
     )
   }
   return (
-    <div className="note-wrap">
+    <div className="note-wrap" ref={wrap}>
       {toggle}
     <textarea
       ref={editor}
@@ -97,7 +130,7 @@ export function NoteView({ id, content, color, fontSize, fontFamily, locked = fa
       onPointerDown={(e) => e.stopPropagation()}
       autoFocus={formatted}
       onFocus={() => sync.current.focus()}
-      onBlur={() => { save(); if (formatted) setEditing(false) }}
+      onBlur={(e) => { caret.current = [e.target.selectionStart, e.target.selectionEnd]; save(); if (formatted) setEditing(false) }}
       onChange={(e) => {
         sync.current.edit(e.target.value)
         setText(e.target.value)

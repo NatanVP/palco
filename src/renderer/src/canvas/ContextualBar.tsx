@@ -113,7 +113,7 @@ function NoteActions({ node, ws, connect, remove, onError }: { node: NoteNode; w
   const editor = (): HTMLTextAreaElement | null => nodeElement(node.id)?.querySelector<HTMLTextAreaElement>('.note-text') ?? null
   const format = (command: NoteCommand): void => {
     try {
-      const area = editor()
+      const area = nodeElement(node.id)?.querySelector<HTMLElement>('.note-wrap')
       if (!area) throw new Error(t('canvas.ContextualBar.editor_da_nota_indisponivel'))
       const detail: NoteFormatDetail = { command }
       const unhandled = area.dispatchEvent(new CustomEvent(NOTE_FORMAT_EVENT, { detail, cancelable: true }))
